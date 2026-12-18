@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ project_name }} ({{ project_id }}) — Multi-Source AI Link Analyzer</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">RV</div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1>{{ project_name }}</h1>
+            <span class="badge badge-id">{{ project_id }}</span>
+          </div>
+          <p class="brand-subtitle">Multi-Source AI Link Analyzer · YouTube Videos, Yoga Flows, News Articles &amp; Web Pages</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button
+          id="apiStatusPill"
+          type="button"
+          class="status-pill {{ 'status-ready' if gemini_configured else 'status-demo' }}"
+          title="Click for Gemini API setup info (API keys are never sent to the browser)"
+          aria-expanded="false"
+        >
+          <span class="status-dot"></span>
+          <span id="apiStatusText">
+            {% if gemini_configured %}
+              Gemini API Ready ({{ gemini_model }})
+            {% else %}
+              Demonstration Mode (No API Key)
+            {% endif %}
+          </span>
+        </button>
+        <button id="toggleHistoryBtn" class="btn btn-outline mobile-only" type="button" aria-expanded="false">
+          History
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <aside id="historySidebar" class="sidebar" aria-label="Saved Analysis History">
+      <div class="sidebar-header">
+        <div>
+          <h2>Analysis History</h2>
+          <p class="muted-small">Stored locally in SQLite</p>
+        </div>
+        <button id="clearHistoryBtn" class="btn-link danger-text" type="button" title="Delete all saved records">
+          Clear All
+        </button>
+      </div>
+
+      <div class="stats-row" id="statsRow">
+        <div class="stat-chip">
+          <span class="stat-label">Saved</span>
+          <strong id="statTotal">0</strong>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">Gemini</span>
+          <strong id="statGemini">0</strong>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">Demo</span>
+          <strong id="statDemo">0</strong>
+        </div>
+      </div>
+
+      <div class="search-box">
+        <input id="historySearch" type="search" placeholder="Search saved links &amp; summaries..." aria-label="Search saved summaries">
+      </div>
+
+      <div id="historyList" class="history-list">
+        <div class="empty-state-small">Loading saved history...</div>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <!-- Gemini Setup & Diagnostics Drawer -->
+      <section id="geminiGuideCard" class="card guide-card hidden">
+        <div class="card-header-row spread-row">
+          <div>
+            <h3>Analysis Mode &amp; Optional Gemini API Setup</h3>
+            <p id="geminiReasonText" class="muted-small">{{ gemini_diagnostics.status_reason }}</p>
+          </div>
+          <div class="guide-actions">
+            <button id="refreshStatusBtn" type="button" class="btn btn-outline btn-sm">Refresh .env Status</button>
+            <button id="closeGuideBtn" type="button" class="btn btn-ghost btn-sm">Close</button>
+          </div>
+        </div>
+        <div class="guide-steps">
+          <p><strong>Why Demonstration Mode is free:</strong> Without an API key, the app uses its built-in local extractive engine with zero paid subscription.</p>
+          <p><strong>How to enable optional Gemini AI Mode (free tier available, no paid billing required):</strong></p>
+          <ol class="clean-list ordered-list">
+            <li>Create a free API key in Google AI Studio.</li>
+            <li>Open the <code>.env</code> file inside your project folder using Notepad.</li>
+            <li>Add your key on the line <code>GEMINI_API_KEY=your_key_here</code> and save the file.</li>
+            <li>Click <strong>Refresh .env Status</strong> above — your key stays private on your computer and is never sent to the browser.</li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="card input-card">
+        <div class="card-header-row spread-row">
+          <div>
+            <h2>Analyze Any Link or Permitted Video</h2>
+            <p class="muted">Paste a YouTube video, Yoga video, News article, or Website URL — or upload a permitted video / paste a transcript directly.</p>
+          </div>
+          <button id="openGeminiGuideBtn" type="button" class="btn btn-outline btn-sm">Mode &amp; API Setup</button>
+        </div>
+
+        <form id="summarizeForm" class="summarize-form" novalidate>
+          <div class="url-input-group">
+            <label for="youtubeUrl" class="sr-only">YouTube, Yoga, News, or Website URL</label>
+            <input
+              id="youtubeUrl"
+              name="url"
+              type="url"
+              placeholder="Paste a YouTube video, Yoga video, News article, or Website link (https://...)"
+              autocomplete="off"
+              required
+            >
+            <button id="clearUrlBtn" type="button" class="btn btn-ghost" title="Clear input">Clear</button>
+            <button id="submitBtn" type="submit" class="btn btn-primary">
+              Analyze Link
+            </button>
+          </div>
+
+          <div class="options-grid">
+            <div class="field">
+              <label for="modeSelect">Analysis Mode</label>
+              <select id="modeSelect" name="mode">
+                <option value="auto" selected>Auto (Use Gemini if configured, else Demo)</option>
+                <option value="demo">Demonstration Mode (Free Local Engine)</option>
+                <option value="gemini">Gemini AI Mode (Requires .env Key)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="styleSelect">Summary Depth</label>
+              <select id="styleSelect" name="style">
+                <option value="executive" selected>HR &amp; L&amp;D Executive Brief</option>
+                <option value="detailed">Detailed Learning Notes</option>
+                <option value="actionable">Actionable Takeaways &amp; Team Guide</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="languageSelect">Preferred Output Language</label>
+              <select id="languageSelect" name="output_language">
+                <option value="en" selected>English</option>
+                <option value="hi">Hindi (हिन्दी)</option>
+                <option value="te">Telugu (తెలుగు)</option>
+              </select>
+            </div>
+          </div>
+        </form>
+
+        <div class="direct-tools-strip">
+          <span class="muted-small"><strong>Direct Alternatives:</strong></span>
+          <button id="quickUploadBtn" type="button" class="btn btn-outline btn-sm">Upload Video File</button>
+          <button id="quickPasteBtn" type="button" class="btn btn-outline btn-sm">Paste Transcript Text</button>
+        </div>
+
+        <div class="demo-strip">
+          <div class="demo-strip-label">
+            <strong>Offline Sample Demos (Preloaded Examples Only):</strong>
+            <span class="muted-small">Clearly labeled samples to preview Video, Yoga, and News analysis without internet or an API key:</span>
+          </div>
+          <div class="demo-buttons">
+            {% for demo in sample_demos %}
+              <button
+                type="button"
+                class="btn btn-outline btn-sm sample-demo-btn"
+                data-sample-id="{{ demo.id }}"
+              >
+                {% if demo.category == 'yoga_video' %}
+                  Yoga Demo:
+                {% elif demo.category == 'news_article' %}
+                  News Demo:
+                {% else %}
+                  HR Video Demo:
+                {% endif %}
+                {{ demo.title | replace('Sample Demo: ', '') | replace('Sample Yoga Demo: ', '') | replace('Sample News Demo: ', '') }}
+              </button>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+
+      <div id="loadingBanner" class="banner banner-info hidden" role="status" aria-live="polite">
+        <div class="spinner" aria-hidden="true"></div>
+        <div>
+          <strong id="loadingTitle">Extracting accessible content and generating analysis...</strong>
+          <p class="muted-small">Content is read directly from the source; inaccessible or blocked links are never fabricated.</p>
+        </div>
+      </div>
+
+      <div id="errorBanner" class="banner banner-error hidden" role="alert">
+        <div class="banner-body">
+          <strong>Could not analyze this link</strong>
+          <p id="errorMessage"></p>
+        </div>
+        <div id="errorActions" class="banner-actions"></div>
+      </div>
+
+      <!-- YouTube Caption-Unavailable Recovery Screen (Part 3 & Part 6) -->
+      <section id="recoveryCard" class="card recovery-card hidden" aria-live="polite">
+        <div class="recovery-header">
+          <div>
+            <span class="badge badge-demo">Fallback Options Available</span>
+            <h2 id="recoveryTitle">Captions are unavailable for this video. Choose another available analysis method.</h2>
+            <p id="recoveryDetail" class="muted"></p>
+          </div>
+        </div>
+
+        <div id="recoveryMetaPreview" class="recovery-preview hidden">
+          <img id="recoveryThumb" src="" alt="Video thumbnail">
+          <div>
+            <h3 id="recoveryVideoTitle"></h3>
+            <p id="recoveryChannel" class="muted-small"></p>
+            <p class="muted-small">Note: Only metadata was retrieved. Video content has not been analyzed yet.</p>
+          </div>
+        </div>
+
+        <div class="recovery-actions-grid">
+          <button id="optUploadBtn" type="button" class="recovery-option-btn">
+            <strong>A. Upload Video</strong>
+            <span>Analyze a video file you own or have permission to process</span>
+          </button>
+          <button id="optPasteBtn" type="button" class="recovery-option-btn">
+            <strong>B. Paste Transcript</strong>
+            <span>Paste the video transcript manually (works free in Demo Mode)</span>
+          </button>
+          <button id="optInfoBtn" type="button" class="recovery-option-btn">
+            <strong>C. View Video Information</strong>
+            <span>Inspect available title, channel, thumbnail &amp; description</span>
+          </button>
+          <button id="optRetryBtn" type="button" class="recovery-option-btn">
+            <strong>D. Retry Analysis</strong>
+            <span>Try fetching captions or Gemini video analysis again</span>
+          </button>
+        </div>
+
+        <!-- Option A Panel: Upload Video / Audio -->
+        <form id="uploadVideoForm" class="fallback-subpanel hidden">
+          <h4>A. Upload a Permitted Video or Audio File</h4>
+          <p class="muted-small" id="uploadGeminiNote"></p>
+          <div class="options-grid">
+            <div class="field">
+              <label for="uploadVideoTitle">Title (optional)</label>
+              <input id="uploadVideoTitle" name="title" type="text" placeholder="e.g. Hindi Python Tutorial">
+            </div>
+            <div class="field">
+              <label for="uploadAudioLanguage">Spoken Audio Language (for free Speech-to-Text)</label>
+              <select id="uploadAudioLanguage" name="audio_language">
+                <option value="hi" selected>Hindi (हिन्दी)</option>
+                <option value="en">English</option>
+                <option value="te">Telugu (తెలుగు)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="uploadVideoFile">Video / Audio File (.mp4, .webm, .mov, .mp3, .wav, .m4a)</label>
+              <input id="uploadVideoFile" name="video" type="file" accept=".mp4,.webm,.mov,.m4v,.avi,.mkv,.mp3,.wav,.m4a,.ogg,.flac,video/*,audio/*" required>
+            </div>
+          </div>
+          <label class="checkbox-row">
+            <input id="uploadPermissionCheck" name="permission_confirmed" type="checkbox">
+            <span>I confirm that I own this video/audio file or have permission to analyze it.</span>
+          </label>
+          <div class="subpanel-buttons">
+            <button id="uploadSubmitBtn" type="submit" class="btn btn-primary btn-sm">Analyze Uploaded Media</button>
+          </div>
+        </form>
+
+        <!-- Option B Panel: Paste Transcript -->
+        <form id="pasteTranscriptForm" class="fallback-subpanel hidden">
+          <h4>B. Paste Video Transcript Manually</h4>
+          <p class="muted-small">Works in both free Demonstration Mode and Gemini AI Mode. Optional timestamps like <code>[01:15]</code> are supported.</p>
+          <div class="field">
+            <label for="pasteTitleInput">Video Title</label>
+            <input id="pasteTitleInput" type="text" placeholder="Enter video title">
+          </div>
+          <div class="field">
+            <label for="pasteTranscriptArea">Transcript Text (at least 10 words)</label>
+            <textarea id="pasteTranscriptArea" rows="6" placeholder="[00:00] Paste spoken transcript lines here..."></textarea>
+          </div>
+          <div class="subpanel-buttons">
+            <button id="pasteSubmitBtn" type="submit" class="btn btn-primary btn-sm">Analyze Pasted Transcript</button>
+          </div>
+        </form>
+
+        <!-- Option C Panel: View Video Information Only -->
+        <div id="videoInfoOnlyPanel" class="fallback-subpanel hidden">
+          <div class="spread-row">
+            <h4>C. Available Video Information (Not Analyzed)</h4>
+            <span class="badge badge-neutral">Metadata Only — No Summary Generated</span>
+          </div>
+          <p class="muted-small" id="infoAvailabilityNote"></p>
+          <div class="info-only-box">
+            <p><strong>Title:</strong> <span id="infoTitle"></span></p>
+            <p><strong>Channel:</strong> <span id="infoChannel"></span></p>
+            <p><strong>Description:</strong> <span id="infoDescription"></span></p>
+            <p><a id="infoWatchLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">Open Video on YouTube</a></p>
+          </div>
+        </div>
+      </section>
+
+      <section id="welcomeCard" class="card welcome-card">
+        <h3>Supported Link Types</h3>
+        <div class="steps-grid">
+          <div class="step-box">
+            <span class="step-num">1</span>
+            <h4>YouTube (2 Methods)</h4>
+            <p>Automatically uses Method 1 (Captions) or Method 2 (Video &amp; Audio AI when captions are off), with Upload/Transcript fallback if unavailable.</p>
+          </div>
+          <div class="step-box">
+            <span class="step-num">2</span>
+            <h4>Special Yoga Analysis</h4>
+            <p>Explains poses step by step, separates visually observed movements from spoken cues, and never invents poses.</p>
+          </div>
+          <div class="step-box">
+            <span class="step-num">3</span>
+            <h4>English, Hindi &amp; Telugu</h4>
+            <p>Translates summaries, key points, conclusions, and yoga steps into English, Hindi, or Telugu while preserving timestamps.</p>
+          </div>
+          <div class="step-box">
+            <span class="step-num">4</span>
+            <h4>Other Web Links</h4>
+            <p>Reads accessible pages while respecting website restrictions (robots.txt, paywalls, and logins) and saves history in SQLite.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="resultSection" class="result-section hidden">
+        <div id="provenanceBanner" class="provenance-bar"></div>
+
+        <article class="card video-card">
+          <div class="video-meta-layout">
+            <div id="videoThumbWrap" class="video-thumb-wrap">
+              <img id="videoThumb" src="" alt="Source preview" class="hidden">
+              <div id="videoThumbFallback" class="thumb-fallback">SOURCE</div>
+            </div>
+
+            <div class="video-meta-content">
+              <div class="meta-badges" id="metaBadges"></div>
+              <h2 id="videoTitle"></h2>
+              <p id="videoAuthor" class="muted"></p>
+              <div class="meta-metrics" id="metaMetrics"></div>
+              <div class="result-toolbar">
+                <a id="watchOnYoutubeBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
+                  Open Original Link
+                </a>
+                <button id="copySummaryBtn" type="button" class="btn btn-outline btn-sm">Copy Summary</button>
+                <button id="downloadMdBtn" type="button" class="btn btn-outline btn-sm">Export .md</button>
+                <button id="downloadTxtBtn" type="button" class="btn btn-outline btn-sm">Export Source Text .txt</button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <!-- News / Article Metadata Card -->
+        <article id="newsMetaCard" class="card news-meta-card hidden">
+          <h3>News &amp; Article Details</h3>
+          <div class="news-meta-grid">
+            <div class="news-meta-cell">
+              <span class="news-meta-label">Headline</span>
+              <strong id="newsHeadline"></strong>
+            </div>
+            <div class="news-meta-cell">
+              <span class="news-meta-label">Publisher</span>
+              <strong id="newsPublisher"></strong>
+            </div>
+            <div class="news-meta-cell">
+              <span class="news-meta-label">Publication Date</span>
+              <strong id="newsDate"></strong>
+            </div>
+            <div class="news-meta-cell">
+              <span class="news-meta-label">Author / Byline</span>
+              <strong id="newsAuthor"></strong>
+            </div>
+          </div>
+        </article>
+
+        <!-- Special Yoga Video Analysis Section (Part 4: Visual vs Spoken separated) -->
+        <section id="yogaSection" class="yoga-section hidden">
+          <article class="card yoga-header-card">
+            <div class="yoga-title-row">
+              <div>
+                <h3>Yoga Pose &amp; Step-by-Step Analysis</h3>
+                <p id="yogaFrameStatus" class="muted-small"></p>
+              </div>
+              <span class="badge badge-yoga">Yoga Analysis</span>
+            </div>
+
+            <div id="yogaPosesGrid" class="yoga-poses-grid"></div>
+          </article>
+
+          <div class="summary-grid">
+            <article class="card summary-card">
+              <h3>Visually Observed Movements (Video Frames)</h3>
+              <ul id="yogaVisualList" class="highlights-list"></ul>
+            </article>
+
+            <article class="card summary-card">
+              <h3>Spoken Instructions &amp; Cues (Audio / Captions)</h3>
+              <ul id="yogaCuesList" class="highlights-list"></ul>
+            </article>
+
+            <article class="card summary-card full-span">
+              <h3>Step-by-Step Yoga Sequence</h3>
+              <ol id="yogaStepsList" class="clean-list ordered-list"></ol>
+            </article>
+          </div>
+        </section>
+
+        <div class="summary-grid">
+          <article class="card summary-card full-span">
+            <h3 id="summaryHeading">Detailed Summary</h3>
+            <p id="executiveSummary" class="executive-text"></p>
+          </article>
+
+          <article class="card summary-card full-span">
+            <h3 id="simpleExplanationHeading">Simple English Explanations</h3>
+            <p id="simpleExplanation" class="executive-text"></p>
+          </article>
+
+          <!-- Important Programming & Technical Concepts -->
+          <article id="techConceptsCard" class="card summary-card full-span hidden">
+            <h3>Important Programming &amp; Technical Concepts</h3>
+            <div id="techConceptsGrid" class="concepts-grid"></div>
+          </article>
+
+          <!-- Separated Visual vs Spoken Observations for Method 2 / Uploaded Videos -->
+          <div id="multimodalObsSection" class="summary-grid full-span hidden">
+            <article class="card summary-card">
+              <h3>Visually Observed Content (Frames)</h3>
+              <ul id="visualObsList" class="highlights-list"></ul>
+            </article>
+            <article class="card summary-card">
+              <h3>Spoken Information (Audio)</h3>
+              <ul id="spokenObsList" class="highlights-list"></ul>
+            </article>
+          </div>
+
+          <article class="card summary-card">
+            <h3>Main Points &amp; Key Takeaways</h3>
+            <ul id="keyTakeawaysList" class="clean-list"></ul>
+          </article>
+
+          <article id="conclusionCard" class="card summary-card">
+            <h3>Final Conclusion</h3>
+            <p id="mainConclusion" class="executive-text"></p>
+            <div id="topicTags" class="topic-tags top-space"></div>
+          </article>
+
+          <article class="card summary-card">
+            <h3 id="highlightsHeading">Timestamps &amp; Highlights</h3>
+            <ul id="highlightsList" class="highlights-list"></ul>
+          </article>
+
+          <article class="card summary-card">
+            <h3>Learning Relevance &amp; Next Steps</h3>
+            <ul id="hrLearningList" class="clean-list"></ul>
+            <h4 class="sub-heading">Action Items</h4>
+            <ul id="actionItemsList" class="clean-list"></ul>
+          </article>
+        </div>
+
+        <!-- Full Translated Transcript (shown when translated, e.g. Hindi -> Full English Translation) -->
+        <article id="translatedTranscriptCard" class="card transcript-card hidden">
+          <div class="transcript-header">
+            <div>
+              <h3 id="translatedHeading">Full English Translation</h3>
+              <p class="muted-small" id="translatedMetaNote"></p>
+            </div>
+            <div class="transcript-controls">
+              <input id="translatedFilter" type="search" placeholder="Filter translated lines..." aria-label="Filter translated text">
+            </div>
+          </div>
+          <div id="translatedBody" class="transcript-body"></div>
+        </article>
+
+        <article class="card transcript-card">
+          <div class="transcript-header">
+            <div>
+              <h3 id="sourceTextHeading">Full Original Transcript / Article Text</h3>
+              <p class="muted-small" id="transcriptMetaNote"></p>
+            </div>
+            <div class="transcript-controls">
+              <input id="transcriptFilter" type="search" placeholder="Filter extracted text..." aria-label="Filter extracted text">
+              <button id="toggleTranscriptBtn" type="button" class="btn btn-outline btn-sm">Hide Text</button>
+            </div>
+          </div>
+          <div id="transcriptBody" class="transcript-body"></div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

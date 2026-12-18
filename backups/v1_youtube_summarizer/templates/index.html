@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ project_name }} ({{ project_id }}) — YouTube Video Summarizer</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">RV</div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1>{{ project_name }}</h1>
+            <span class="badge badge-id">{{ project_id }}</span>
+          </div>
+          <p class="brand-subtitle">YouTube Transcript Extractor &amp; HR Learning Summarizer</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="apiStatusPill" class="status-pill {{ 'status-ready' if gemini_configured else 'status-demo' }}" title="Configured in .env on your laptop. API keys are never sent to the browser.">
+          <span class="status-dot"></span>
+          <span id="apiStatusText">
+            {% if gemini_configured %}
+              Gemini API Ready ({{ gemini_model }})
+            {% else %}
+              Demo Mode Active (No API Key)
+            {% endif %}
+          </span>
+        </div>
+        <button id="toggleHistoryBtn" class="btn btn-outline mobile-only" type="button" aria-expanded="false">
+          History
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <aside id="historySidebar" class="sidebar" aria-label="Saved Summary History">
+      <div class="sidebar-header">
+        <div>
+          <h2>Summary History</h2>
+          <p class="muted-small">Stored locally in SQLite</p>
+        </div>
+        <button id="clearHistoryBtn" class="btn-link danger-text" type="button" title="Delete all saved summaries">
+          Clear All
+        </button>
+      </div>
+
+      <div class="stats-row" id="statsRow">
+        <div class="stat-chip">
+          <span class="stat-label">Saved</span>
+          <strong id="statTotal">0</strong>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">Gemini</span>
+          <strong id="statGemini">0</strong>
+        </div>
+        <div class="stat-chip">
+          <span class="stat-label">Demo</span>
+          <strong id="statDemo">0</strong>
+        </div>
+      </div>
+
+      <div class="search-box">
+        <input id="historySearch" type="search" placeholder="Search saved summaries..." aria-label="Search saved summaries">
+      </div>
+
+      <div id="historyList" class="history-list">
+        <div class="empty-state-small">Loading saved history...</div>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <section class="card input-card">
+        <div class="card-header-row">
+          <div>
+            <h2>Summarize a YouTube Video</h2>
+            <p class="muted">Paste any YouTube URL with captions/subtitles to extract its real transcript and generate an HR-ready summary.</p>
+          </div>
+        </div>
+
+        <form id="summarizeForm" class="summarize-form" novalidate>
+          <div class="url-input-group">
+            <label for="youtubeUrl" class="sr-only">YouTube Video URL</label>
+            <input
+              id="youtubeUrl"
+              name="url"
+              type="url"
+              placeholder="https://www.youtube.com/watch?v=... or https://youtu.be/..."
+              autocomplete="off"
+              required
+            >
+            <button id="clearUrlBtn" type="button" class="btn btn-ghost" title="Clear input">Clear</button>
+            <button id="submitBtn" type="submit" class="btn btn-primary">
+              Summarize Video
+            </button>
+          </div>
+
+          <div class="options-grid">
+            <div class="field">
+              <label for="modeSelect">Summarization Mode</label>
+              <select id="modeSelect" name="mode">
+                <option value="auto" selected>Auto (Use Gemini if configured, else Demo)</option>
+                <option value="demo">Demonstration Mode (Free Local Engine)</option>
+                <option value="gemini" {% if not gemini_configured %}data-needs-key="true"{% endif %}>
+                  Gemini AI Mode (Requires .env Key)
+                </option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="styleSelect">Summary Focus</label>
+              <select id="styleSelect" name="style">
+                <option value="executive" selected>HR &amp; L&amp;D Executive Brief</option>
+                <option value="detailed">Detailed Learning Notes</option>
+                <option value="actionable">Actionable Takeaways &amp; Team Guide</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="languageSelect">Preferred Captions</label>
+              <select id="languageSelect" name="language">
+                <option value="auto" selected>Auto (Prefer English)</option>
+                <option value="en">English (en)</option>
+                <option value="hi">Hindi (hi)</option>
+                <option value="es">Spanish (es)</option>
+                <option value="fr">French (fr)</option>
+                <option value="de">German (de)</option>
+              </select>
+            </div>
+          </div>
+        </form>
+
+        <div class="demo-strip">
+          <div class="demo-strip-label">
+            <strong>Offline Demonstration Mode:</strong>
+            <span class="muted-small">Try built-in HR sample transcripts anytime (clearly marked as offline demos, no API key or internet required):</span>
+          </div>
+          <div class="demo-buttons">
+            {% for demo in sample_demos %}
+              <button
+                type="button"
+                class="btn btn-outline btn-sm sample-demo-btn"
+                data-sample-id="{{ demo.id }}"
+              >
+                {{ demo.title | replace('Sample Demo: ', '') }}
+              </button>
+            {% endfor %}
+          </div>
+        </div>
+      </section>
+
+      <div id="loadingBanner" class="banner banner-info hidden" role="status" aria-live="polite">
+        <div class="spinner" aria-hidden="true"></div>
+        <div>
+          <strong id="loadingTitle">Extracting captions and generating summary...</strong>
+          <p class="muted-small">Real YouTube captions are fetched directly; unavailable transcripts are never fabricated.</p>
+        </div>
+      </div>
+
+      <div id="errorBanner" class="banner banner-error hidden" role="alert">
+        <div class="banner-body">
+          <strong>Could not summarize this video</strong>
+          <p id="errorMessage"></p>
+        </div>
+        <div id="errorActions" class="banner-actions"></div>
+      </div>
+
+      <section id="welcomeCard" class="card welcome-card">
+        <h3>How It Works</h3>
+        <div class="steps-grid">
+          <div class="step-box">
+            <span class="step-num">1</span>
+            <h4>Paste YouTube Link</h4>
+            <p>Supports standard watch links, Shorts, live links, and <code>youtu.be</code> URLs.</p>
+          </div>
+          <div class="step-box">
+            <span class="step-num">2</span>
+            <h4>Real Caption Extraction</h4>
+            <p>Fetches manual or auto-generated YouTube transcripts honestly—if captions are disabled, it tells you clearly.</p>
+          </div>
+          <div class="step-box">
+            <span class="step-num">3</span>
+            <h4>Gemini AI or Free Demo</h4>
+            <p>Uses your optional <code>.env</code> Gemini API key or runs the built-in local extractive engine with zero paid subscription.</p>
+          </div>
+          <div class="step-box">
+            <span class="step-num">4</span>
+            <h4>Portable SQLite History</h4>
+            <p>Every summary and transcript is saved in <code>data/summaries.db</code> for instant search and laptop portability.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="resultSection" class="result-section hidden">
+        <div id="provenanceBanner" class="provenance-bar"></div>
+
+        <article class="card video-card">
+          <div class="video-meta-layout">
+            <div id="videoThumbWrap" class="video-thumb-wrap">
+              <img id="videoThumb" src="" alt="Video thumbnail" class="hidden">
+              <div id="videoThumbFallback" class="thumb-fallback">HR DEMO</div>
+            </div>
+
+            <div class="video-meta-content">
+              <div class="meta-badges" id="metaBadges"></div>
+              <h2 id="videoTitle"></h2>
+              <p id="videoAuthor" class="muted"></p>
+              <div class="meta-metrics" id="metaMetrics"></div>
+              <div class="result-toolbar">
+                <a id="watchOnYoutubeBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm">
+                  Open on YouTube
+                </a>
+                <button id="copySummaryBtn" type="button" class="btn btn-outline btn-sm">Copy Summary</button>
+                <button id="downloadMdBtn" type="button" class="btn btn-outline btn-sm">Export .md</button>
+                <button id="downloadTxtBtn" type="button" class="btn btn-outline btn-sm">Export Transcript .txt</button>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <div class="summary-grid">
+          <article class="card summary-card full-span">
+            <h3>Executive Summary</h3>
+            <p id="executiveSummary" class="executive-text"></p>
+          </article>
+
+          <article class="card summary-card">
+            <h3>Key Takeaways</h3>
+            <ul id="keyTakeawaysList" class="clean-list"></ul>
+          </article>
+
+          <article class="card summary-card">
+            <h3>HR &amp; Workplace Learning Fit</h3>
+            <div id="topicTags" class="topic-tags"></div>
+            <ul id="hrLearningList" class="clean-list"></ul>
+          </article>
+
+          <article class="card summary-card">
+            <h3>Timestamped Highlights</h3>
+            <ul id="highlightsList" class="highlights-list"></ul>
+          </article>
+
+          <article class="card summary-card">
+            <h3>Action Items for HR &amp; Learners</h3>
+            <ul id="actionItemsList" class="clean-list"></ul>
+          </article>
+        </div>
+
+        <article class="card transcript-card">
+          <div class="transcript-header">
+            <div>
+              <h3>Extracted Transcript</h3>
+              <p class="muted-small" id="transcriptMetaNote"></p>
+            </div>
+            <div class="transcript-controls">
+              <input id="transcriptFilter" type="search" placeholder="Filter transcript text..." aria-label="Filter transcript">
+              <button id="toggleTranscriptBtn" type="button" class="btn btn-outline btn-sm">Hide Transcript</button>
+            </div>
+          </div>
+          <div id="transcriptBody" class="transcript-body"></div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

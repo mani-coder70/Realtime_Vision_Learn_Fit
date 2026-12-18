@@ -1,0 +1,294 @@
+================================================================================
+  PROJECT NOTEBOOK & FRIEND GUIDE
+  Project Title : Realtime-Vision Learn Fit for Human Resources
+  Project ID    : CSE-2261
+  Type          : Multi-Source Smart Link Analyzer Website
+  Prepared For  : Student Presentation & Viva Explanation (Easy English Guide)
+================================================================================
+
+
+--------------------------------------------------------------------------------
+PART 1: WHAT IS THIS PROJECT? (IN VERY SIMPLE WORDS)
+--------------------------------------------------------------------------------
+Imagine you have a 30-minute YouTube tutorial video (maybe in Hindi or Telugu),
+or a long online news article, or a yoga workout video, or a public X/Twitter
+post — and you don't have time to watch or read the whole thing in another
+language.
+
+What does our website do?
+You simply paste ANY link into our website, choose the language you want
+(English, Hindi, Telugu, or Tamil), and click ONE button ("Analyze Link").
+
+Within seconds, our website reads the real content from that link and gives
+you a clean, structured study note containing:
+  1. Title, Author/Channel, Publisher, and Thumbnail
+  2. Full Original Transcript (exact spoken words, untouched)
+  3. Full Translated Transcript (translated into your chosen language)
+  4. Detailed Summary & Simple Explanation
+  5. Main Points & Key Takeaways
+  6. Important Programming / Technical Concepts (when teaching coding)
+  7. Timestamps (for example: 02:15 — click/see where each topic happens)
+  8. Final Conclusion & Practical Learning Next Steps
+  9. Saved History inside a local database so you never lose old notes
+
+
+--------------------------------------------------------------------------------
+PART 2: WHY IS THIS WEBSITE USEFUL? (REAL-LIFE BENEFITS)
+--------------------------------------------------------------------------------
+1. Saves Hours of Time:
+   Instead of watching a 45-minute training video or reading a 2,000-word news
+   report, HR managers, students, and employees get the exact key takeaways in
+   30 seconds.
+
+2. Breaks Language Barriers (4 Languages):
+   Many great coding tutorials are in Hindi or Telugu, and regional news is in
+   Tamil, Marathi, Telugu, or Hindi. Our website supports 4 output languages:
+     - English
+     - Hindi
+     - Telugu
+     - Tamil
+   Even if a YouTuber speaks in Hindi, a Tamil or English student can read the
+   summary and full translated transcript in their own language!
+
+3. Special Help for HR & Workplace Wellness (Yoga Analysis):
+   When someone pastes a Yoga video, the website automatically switches to Yoga
+   Mode: it separates what is VISUALLY shown vs. what the instructor SAYS,
+   and lists every yoga pose step-by-step without ever guessing or making up
+   poses.
+
+4. Honest & Safe Design (Zero Fake Information):
+   Many websites guess summaries just from the video title. Our website NEVER
+   fakes summaries. If captions are turned off or a website blocks access
+   (like a login screen or paywall), our website honestly tells the user why
+   and offers safe backup options (Upload Permitted Video or Paste Text).
+
+5. Free Backup Mode for Presentations:
+   Even if your API key quota finishes or you want to test offline, Mode 1
+   (Demo Mode) still runs smoothly on built-in local samples and accessible
+   links without needing any paid subscription.
+
+
+--------------------------------------------------------------------------------
+PART 3: HOW WE BUILT IT — TOOLS & TECHNOLOGIES USED
+--------------------------------------------------------------------------------
+Think of a website like a restaurant:
+  - What the customer sees on the table = FRONTEND (HTML, CSS, JavaScript)
+  - The kitchen behind the door doing the work = BACKEND (Python + Flask)
+  - The notebook where orders are saved permanently = DATABASE (SQLite)
+
+Here is every tool used in this project and its simple job:
+
+1. Python (Version 3.10 to 3.15 — tested on Python 3.15.3):
+   The main programming language that runs the whole brain of our project.
+
+2. Flask (Python Web Framework):
+   Connects our Python code to the web browser at http://127.0.0.1:5000.
+   When you click "Analyze Link", Flask receives the link and sends back the
+   finished summary.
+
+3. HTML5, CSS3, and JavaScript (templates/index.html, style.css, app.js):
+   - HTML builds the page boxes (URL input bar, language dropdown, buttons).
+   - CSS makes it look clean, modern, and responsive on laptop or phone.
+   - JavaScript handles button clicks, switches between Mode 1 and Mode 2,
+     copies summaries, exports .md/.txt files, and searches history without
+     reloading the page.
+
+4. SQLite (data/summaries.db):
+   A lightweight file-based database stored right inside the project folder.
+   Every summary you generate is saved here automatically so you can search,
+   re-open, or delete past results even after restarting the laptop.
+
+5. Helper Python Libraries (installed automatically by install.bat):
+   - youtube-transcript-api : Fetches real captions/subtitles from YouTube.
+   - beautifulsoup4 & requests : Reads public news articles, webpage text,
+     and checks website safety rules (robots.txt).
+   - deep-translator : Translates text accurately into English, Hindi,
+     Telugu, or Tamil.
+   - google-genai (Cloud Analysis Client) : Optional Mode 2 cloud engine used
+     when a private API key is added to the .env file.
+   - SpeechRecognition & imageio-ffmpeg : Converts spoken audio from uploaded
+     video/audio files into text locally.
+   - python-dotenv : Safely reads the private API key from the hidden .env
+     file so secret keys are NEVER shown in HTML, JavaScript, or logs.
+
+
+--------------------------------------------------------------------------------
+PART 4: PROJECT FOLDER MAP (WHAT EACH FILE DOES)
+--------------------------------------------------------------------------------
+  app.py              -> Main Flask web server & all website routes (/api/...)
+  youtube_service.py  -> Reads YouTube metadata, captions, yoga cues, uploads
+  web_service.py      -> Reads news sites, webpages, public X/Twitter oEmbed,
+                         unwraps Facebook share links, checks robots.txt
+  audio_service.py    -> Extracts audio with ffmpeg & runs speech-to-text
+  summarizer.py       -> Creates summaries in Mode 1 (local) & Mode 2 (cloud),
+                         translates into 4 languages, checks target script
+  database.py         -> Saves, searches, and loads history from SQLite
+  config.py           -> Loads settings and .env key safely (never leaks keys)
+  check_and_fix.py    -> Self-checker that finds & fixes safe setup issues
+  templates/index.html-> Main webpage layout
+  static/css/style.css-> Colors, cards, badges, mobile layout
+  static/js/app.js    -> Interactive clicks, tabs, copy, export, history UI
+  tests/              -> 39 automated tests checking every feature works
+
+One-Click Windows Buttons (No coding needed):
+  install.bat         -> First-time installer for any Windows 10/11 laptop
+  START_PROJECT.bat   -> Checks everything & starts website in browser
+  run.bat             -> Quick start (auto-repairs .venv if needed)
+  FIX_PROJECT.bat     -> One-click health checker (saves diagnostic_report.txt)
+  PORTABLE_SETUP.bat  -> Prepares clean portable setup for another PC
+
+
+--------------------------------------------------------------------------------
+PART 5: HOW THE WEBSITE WORKS STEP-BY-STEP (FLOW)
+--------------------------------------------------------------------------------
+Step 1: You open http://127.0.0.1:5000, pick Mode 1 or Mode 2, select your
+        Output Language (English / Hindi / Telugu / Tamil), and paste a URL.
+
+Step 2: Safety & Link Type Check:
+        - Checks if the URL is valid and safe (blocks private/local network
+          attacks).
+        - Unwraps Facebook/Instagram redirect links (like l.facebook.com/l.php)
+          to find the real news or YouTube link inside.
+        - Automatically detects what kind of link it is:
+          YouTube Video | Yoga Video | News Article | X/Twitter Post | Webpage
+
+Step 3: Extracting Real Content:
+        - For YouTube:
+          First tries Method 1 (Captions/Subtitles).
+          If captions are off, tries Method 2 (Direct Audio/Video Cloud Engine
+          if configured).
+          If restricted or private, opens the Recovery Panel (Upload Video,
+          Paste Text, View Metadata, or Retry).
+        - For News & Websites:
+          Respects robots.txt first, decodes UTF-8 regional Indian languages
+          cleanly, extracts headline, publisher, date, and paragraphs.
+        - For Social Media:
+          * X / Twitter public posts -> reads post text & author cleanly via
+            official oEmbed API.
+          * Facebook / Instagram / LinkedIn -> respects login walls &
+            robots policies without hacking/scraping, explains clearly, and
+            opens the Paste Post / Upload Video box immediately.
+
+Step 4: Summarizing & Translating:
+        - Mode 1 (Demo Mode): Runs a free local sentence-scoring engine +
+          translation while clearly marking demo samples as DEMO / SAMPLE.
+        - Mode 2 (Cloud Engine Mode): Uses your private .env API key for deeper
+          summaries, concept explanations, and automatic script verification so
+          summaries appear cleanly in your selected language (English, Hindi,
+          Telugu, or Tamil) with timestamps preserved.
+
+Step 5: Display, Save & Export:
+        - Saves the result in SQLite (data/summaries.db).
+        - Displays both Original Transcript and Translated Transcript clearly.
+        - Lets you Copy Summary, Export .md notes, or Export .txt source text.
+
+
+--------------------------------------------------------------------------------
+PART 6: HOW TO RUN ON YOUR FRIEND'S LAPTOP (ZERO ERRORS!)
+--------------------------------------------------------------------------------
+1. Make sure Python (3.11 to 3.15) is installed on your friend's Windows 11
+   laptop from https://www.python.org/downloads/
+   (IMPORTANT: Tick "Add Python to PATH" during Python installation.)
+2. Extract the project ZIP file into a normal folder (for example on Desktop).
+3. Double-click  install.bat  and wait until it says "Installation complete!".
+   (Note: Even if the ZIP had an old .venv from another computer, install.bat
+   automatically deletes the old .venv and builds a clean one for THIS laptop!)
+4. Double-click  START_PROJECT.bat  (or run.bat).
+   Your browser opens automatically at http://127.0.0.1:5000.
+5. Want Mode 2 (Cloud Engine)? Open .env in Notepad, paste your own free key,
+   save, and click "Refresh .env Status" on the website.
+6. Before presenting to Sir/Teacher: Double-click  FIX_PROJECT.bat  to verify
+   all 8 system checks say PASS.
+
+
+--------------------------------------------------------------------------------
+PART 7: IMPORTANT VIVA QUESTIONS & EASY ANSWERS (FOR PRESENTATION)
+--------------------------------------------------------------------------------
+
+Q1. What is the name of your project and what problem does it solve?
+A1. Our project is "Realtime-Vision Learn Fit for Human Resources" (CSE-2261).
+    It saves time and removes language barriers for learners and HR teams by
+    turning long YouTube videos, yoga sessions, news articles, and public web
+    posts into clear summaries and translated notes in English, Hindi, Telugu,
+    or Tamil.
+
+Q2. What programming languages and tools did you use to build it?
+A2. We used Python with the Flask framework for the backend server, HTML, CSS,
+    and JavaScript for the frontend webpage, and SQLite for local database
+    storage, along with Python libraries for caption reading, HTML parsing,
+    speech-to-text audio extraction, and translation.
+
+Q3. Why did you choose Flask and SQLite instead of heavy frameworks?
+A3. Flask is lightweight, fast, and clean for REST APIs and Python integration.
+    SQLite stores the entire database in one portable file (data/summaries.db)
+    without needing to install a separate database server, so the whole project
+    runs easily on any Windows laptop.
+
+Q4. How does your website handle YouTube videos when captions are turned off?
+A4. Our system follows a smart two-method workflow. First it automatically
+    tries Method 1 (available captions/subtitles). If captions are disabled, it
+    tries Method 2 (Cloud audio/video analysis when an API key is configured).
+    If neither can access the media stream, it never fakes a summary — instead
+    it shows a Recovery Panel where the user can upload a permitted video file,
+    paste the transcript, or view the real video title and channel details.
+
+Q5. How do you ensure the website never shows fake information?
+A5. First, we separate offline Demo Mode samples cleanly with a visible
+    "DEMO / SAMPLE" badge so sample previews are never confused with live links.
+    Second, for Yoga videos we separate visually observed frame movements from
+    spoken instructions and never invent poses that aren't in the video.
+    Third, we strictly check robots.txt and login/paywall restrictions.
+
+Q6. How does your website keep API keys secure?
+A6. The private API key is stored only in a local .env file on the user's
+    computer (listed in .gitignore). It is read only on the Python server side,
+    never sent to HTML or JavaScript, and automatically masked if an error or
+    diagnostic report is written.
+
+Q7. Why do you show BOTH the Original Transcript and Translated Transcript?
+A7. Showing both side by side lets users verify accuracy. For example, if a
+    Telugu video has Telugu captions and the user selects English output, they
+    can read the untouched Telugu original transcript in Section 1 and the
+    timestamped English translation in Section 2.
+
+Q8. How does your project support multiple languages without breaking timestamps?
+A8. We support 4 output languages: English, Hindi, Telugu, and Tamil. During
+    translation, timestamps like [02:15] and [P1] are kept outside the
+    translated text blocks or preserved unchanged, and our backend checks the
+    output script (Devanagari, Telugu, Tamil, Latin) to confirm it matches the
+    user's chosen language.
+
+Q9. How does it handle Facebook, Instagram, LinkedIn, and X (Twitter) links?
+A9. For X/Twitter public status posts, it extracts the real post text and
+    author through X's official public oEmbed endpoint. For Facebook share
+    redirect links (l.facebook.com), it unwraps the real news or YouTube URL
+    inside. For native Facebook, Instagram, and LinkedIn pages that require
+    login or block automated bots via robots.txt, it respects their policy,
+    explains honestly why direct scraping is restricted, and opens the Paste
+    Text / Upload Video panel so copied news, jokes, or job descriptions still
+    work across all 4 languages.
+
+Q10. What happens if your friend opens this project on a brand-new laptop?
+A10. They just need Python 3.10–3.15 installed on their laptop. Our portable
+     batch scripts (install.bat, START_PROJECT.bat, FIX_PROJECT.bat) find their
+     Python automatically, remove any stale .venv copied from another laptop,
+     build a fresh virtual environment, install all required packages, and
+     launch the website with zero manual coding.
+
+Q11. What happens if the internet fails or the cloud server is busy (503 error)
+     during a live presentation?
+A11. We built two safety nets:
+     1) If a cloud server returns a temporary 503 busy error on an accessible
+        article or captioned video, the server automatically reuses a cached
+        summary translation from SQLite or falls back cleanly to our free local
+        extractive summary engine using the real extracted text.
+     2) Mode 1 (Demo Mode) always works offline with built-in HR, Yoga, and
+        News sample previews.
+
+Q12. What is your database table design in SQLite?
+A12. We use a single structured table (summaries) storing the URL, video ID,
+     content category, title, author/publisher, published date, output
+     language, analysis mode/method used, JSON summary details, and JSON
+     transcript segments, with safe schema migration so older database records
+     are never lost when new columns are added.
+================================================================================
